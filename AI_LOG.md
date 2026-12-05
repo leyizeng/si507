@@ -28,7 +28,3 @@ three-stage split of delivery (warehouse / linehaul / last mile). Using the
 **Asked:** Write the project skeleton: data download script, `Order`/`OrderLine`/
 `Package` classes, `TimeIndex` and `OrderStore`, CLI, first tests, draft SPEC.md.
 
-**Kept / changed:** *TODO — write here what you kept, what you rewrote, and why,
-after reading the code.* Example worth recording: the real-data test first
-failed on 8,537 gift lines with negative prices; the price invariant was
-rewritten to match the data and a test was added for that case.
