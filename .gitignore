@@ -1,0 +1,10 @@
+# data is downloaded by get_data.py, never committed (the click table is 920 MB)
+data/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
