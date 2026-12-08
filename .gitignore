@@ -8,3 +8,8 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+
+# course handouts, JD's data description and local office files: not ours to publish
+*.pdf
+*.docx
+~$*

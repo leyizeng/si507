@@ -27,13 +27,32 @@ Add `--clicks` to also download the 920 MB click table.
 pytest
 ```
 
+## Reproduce the timing evidence
+
+```
+python benchmark.py
+```
+
+Times the time index against a linear scan at six data sizes and four window
+widths; writes `benchmark_results.csv` (takes about a minute).
+
 ## Use the interface
+
+The Streamlit app (opens in your browser; first load takes about 30 seconds):
+
+```
+streamlit run app.py
+```
+
+The command-line interface:
 
 ```
 python cli.py summary
 python cli.py overdue --start 2018-03-08 --end 2018-03-09
 python cli.py overdue --start 2018-03-08 --end 2018-03-09 --dc 4
 python cli.py order fea09b4ee6
+python cli.py stages --region same
+python cli.py value
 ```
 
 Dates are `YYYY-MM-DD`; `--start` is included and `--end` is not.
@@ -47,8 +66,13 @@ Dates are `YYYY-MM-DD`; `--start` is included and `--end` is not.
 | `jdfx/models.py` | Domain classes: `Order`, `OrderLine`, `Package` |
 | `jdfx/loader.py` | Reads and cleans the CSV files |
 | `jdfx/index.py` | `TimeIndex` (sorted + binary search), linear-scan baseline, `OrderStore` |
+| `jdfx/stats.py` | Summary counts and the overdue rate |
+| `app.py` | Streamlit interface: overview page and three drill-down pages |
+| `jdfx/dashboard.py` | Data behind the Streamlit pages (no UI code, tested) |
+| `jdfx/analysis.py` | Stage bottlenecks, overdue attribution, order value vs. delivery time |
 | `cli.py` | Command-line interface |
 | `tests/` | pytest suite |
+| `benchmark.py`, `benchmark_results.csv` | Timing evidence for the DS&A decision |
 | `get_data.py` | Downloads and checks the data |
 
 ## Data source

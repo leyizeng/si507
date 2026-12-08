@@ -9,7 +9,7 @@ have none, because the seller ships them outside JD's logistics.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional
 
 PRICE_TOLERANCE = 0.01  # yuan; prices in the source are rounded to 1 fen
@@ -86,9 +86,18 @@ class Order:
     Definitions used throughout the system:
         - delivered_time: arrival time of the LAST package, because the customer
           has the whole order only when every package has arrived
-        - overdue: delivered on a calendar day later than
-          order date + promise_days. Not defined (None) if the order has no
-          promise or no delivery record.
+        - valid delivery: delivered_time is not earlier than order_time. Five
+          source orders break this; their delivery_days, total_hours and
+          is_overdue are None, so they are left out of delivery statistics.
+        - overdue: delivered at or after ``promise_deadline``, JD's own rule
+          (MSOM 2020 data description, footnote 13):
+            promise 1, ordered before 11:00   -> by the end of the same day
+            promise 1, ordered 11:00-22:59    -> before 15:00 the next day
+            promise 1, ordered 23:00 or later -> not covered by the rule; we
+                treat it as the next day's morning order: by the end of the
+                next day (our assumption)
+            promise x > 1                     -> by the end of day t + x
+          Not defined (None) if the order has no promise or no valid delivery.
     """
 
     order_id: str
@@ -119,43 +128,82 @@ class Order:
         return max(p.arr_time for p in self.packages)
 
     @property
+    def has_valid_delivery(self) -> bool:
+        """Delivered, and not (impossibly) delivered before it was ordered."""
+        return self.delivered_time is not None and self.delivered_time >= self.order_time
+
+    @property
     def delivery_days(self) -> Optional[int]:
         """Calendar days from order date to delivery date (0 = same day)."""
-        if self.delivered_time is None:
+        if not self.has_valid_delivery:
             return None
         return (self.delivered_time.date() - self.order_time.date()).days
 
     @property
-    def is_overdue(self) -> Optional[bool]:
-        if self.promise_days is None or self.delivery_days is None:
+    def promise_deadline(self) -> Optional[datetime]:
+        """First moment at which the delivery counts as late (exclusive bound).
+
+        Deadlines fall on the hour, and arrival times are stored rounded down
+        to the hour, so ``arrival >= deadline`` is exact: an arrival stored as
+        14:00 (14:00-14:59) beats a 15:00 deadline, one stored as 15:00 does not.
+        """
+        if self.promise_days is None:
             return None
-        return self.delivery_days > self.promise_days
+        day = datetime.combine(self.order_time.date(), datetime.min.time())
+        if self.promise_days == 1:
+            hour = self.order_time.hour
+            if hour < 11:
+                return day + timedelta(days=1)                 # end of today
+            if hour < 23:
+                return day + timedelta(days=1, hours=15)       # 15:00 tomorrow
+            return day + timedelta(days=2)                     # end of tomorrow
+        return day + timedelta(days=self.promise_days + 1)     # end of day t + x
+
+    @property
+    def is_overdue(self) -> Optional[bool]:
+        if self.promise_days is None or not self.has_valid_delivery:
+            return None
+        return self.delivered_time >= self.promise_deadline
 
     @property
     def total_hours(self) -> Optional[float]:
         """Hours from order placement to delivery of the last package."""
-        if self.delivered_time is None:
+        if not self.has_valid_delivery:
             return None
         return (self.delivered_time - self.order_time).total_seconds() / 3600
+
+    @property
+    def order_hour(self) -> datetime:
+        """order_time rounded down to the hour, the precision of delivery times."""
+        return self.order_time.replace(minute=0, second=0, microsecond=0)
 
     def stage_hours(self) -> Optional[dict]:
         """Hours spent in each fulfillment stage, using the last-arriving package.
 
         Stages: warehouse (order -> ship out), linehaul (ship out -> station),
-        last_mile (station -> customer). Returns None if there is no package or
-        the package timeline is inconsistent.
+        last_mile (station -> customer).
+
+        Delivery timestamps are rounded down to the hour in the source, so an
+        order placed at 10:35 and shipped at 10:50 shows ship_out 10:00. The
+        warehouse stage is therefore measured from ``order_hour``, putting all
+        three stages at the same hour precision (warehouse 0 = shipped within
+        the hour of ordering). Comparing with the exact order_time instead
+        would wrongly reject 19,002 of the fastest orders.
+
+        Returns None if there is no package, the package timeline is out of
+        order, or the package shipped in an hour before the order was placed.
         """
         if not self.packages:
             return None
         last = max(self.packages, key=lambda p: p.arr_time)
-        if not last.timeline_is_consistent() or last.ship_out_time < self.order_time:
+        if not last.timeline_is_consistent() or last.ship_out_time < self.order_hour:
             return None
 
         def hours(a: datetime, b: datetime) -> float:
             return (b - a).total_seconds() / 3600
 
         return {
-            "warehouse": hours(self.order_time, last.ship_out_time),
+            "warehouse": hours(self.order_hour, last.ship_out_time),
             "linehaul": hours(last.ship_out_time, last.arr_station_time),
             "last_mile": hours(last.arr_station_time, last.arr_time),
         }

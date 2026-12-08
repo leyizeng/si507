@@ -7,6 +7,12 @@ search (``bisect``). Alternative: a linear scan over all orders.
     build                        O(n log n) once        none
     orders in [start, end)       O(log n + k)           O(n)
 
+k is the number of orders inside the window, not the number that end up
+overdue: overdue() first takes the whole window, then checks each order.
+Worst case: a window covering every order makes k = n, and both are O(n).
+The index only pays off when k is much smaller than n (one day is about
+1/31 of the month).
+
 Exact lookups by order_id use a dict (O(1)); a sorted list cannot do that
 better than O(n) without a second key. Range queries by time are the reverse:
 a dict keyed by order_id has no notion of order, so it must scan everything.
@@ -51,14 +57,13 @@ class TimeIndex:
 
 
 def linear_range(orders: Iterable[Order], start: datetime, end: datetime) -> List[Order]:
-    """Baseline for TimeIndex.range: check every order. O(n).
+    """Baseline for TimeIndex.range: check every order, in input order. O(n).
 
-    Used by the tests as the source of truth and by the benchmark.
+    Results are not sorted, so the scan stays O(n); compare results with
+    TimeIndex as sets of order IDs. Used by the tests as the source of truth
+    and by the benchmark.
     """
-    return sorted(
-        (o for o in orders if start <= o.order_time < end),
-        key=lambda o: o.order_time,
-    )
+    return [o for o in orders if start <= o.order_time < end]
 
 
 class OrderStore:
@@ -100,7 +105,8 @@ class OrderStore:
     def overdue_by_warehouse(self, start: datetime, end: datetime) -> Dict[int, int]:
         """Number of overdue orders per warehouse in [start, end).
 
-        Consistency contract: the values sum to len(self.overdue(start, end)).
+        O(W log m + k) for W warehouses. Consistency contract: the values sum
+        to len(self.overdue(start, end)).
         """
         counts = {
             dc: sum(1 for o in index.range(start, end) if o.is_overdue)
