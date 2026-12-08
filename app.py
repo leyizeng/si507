@@ -76,7 +76,7 @@ def home(store: OrderStore) -> None:
         show_order(store, query.strip())
 
     h = get_headline(store)
-    culprit = max(h["culprit_share"], key=h["culprit_share"].get)
+    top_stage = max(h["largest_excess_share"], key=h["largest_excess_share"].get)
     cols = st.columns(3)
     with cols[0]:
         st.metric("Orders delivered late", pct(h["overdue_rate"]))
@@ -85,17 +85,18 @@ def home(store: OrderStore) -> None:
                    f"{pct(h['peak_overdue_rate'])}.")
         st.button("🔍 Explore overdue orders", on_click=go, args=("Overdue orders",))
     with cols[1]:
-        st.metric(f"Late orders slowed mainly in the {culprit.replace('_', ' ')}",
-                  pct(h["culprit_share"][culprit]))
+        st.metric(f"Late orders with the largest excess time in the {top_stage.replace('_', ' ')}",
+                  pct(h["largest_excess_share"][top_stage]))
         st.caption(f"Linehaul is the longest stage ({h['stage_p50']['linehaul']:.0f} h median) "
-                   f"but the main cause of only {pct(h['culprit_share']['linehaul'])} of late orders.")
+                   f"but shows the largest excess in only {pct(h['largest_excess_share']['linehaul'])} "
+                   "of late orders. A diagnostic signal, not a proven cause.")
         st.button("🔍 Explore stage bottlenecks", on_click=go, args=("Stage bottlenecks",))
     with cols[2]:
         effect = h["value_effect_max"]
-        st.metric("Delivery-time variation explained by order value",
-                  "n/a" if effect is None else f"{effect:.1%}")
-        st.caption("Cheap and expensive orders are delivered almost equally fast: "
-                   "statistically significant, practically negligible.")
+        st.metric("Effect size of delivery-time differences across order-value groups",
+                  "n/a" if effect is None else f"ε² = {effect:.3f}")
+        st.caption("A small rank-based effect: delivery times differ very little between cheap "
+                   "and expensive orders. Statistically significant, practically small.")
         st.button("🔍 Explore order value", on_click=go, args=("Order value",))
 
 
@@ -168,12 +169,13 @@ def stage_page(store: OrderStore) -> None:
 
     data = get_attribution(store, region)
     att, bench = data["att"], data["bench"]
-    st.subheader("Which stage made late orders late?")
+    st.subheader("Which stage shows the largest excess duration among late orders?")
     shares = pd.Series({k.replace("_", " "): v / att["attributed"]
-                        for k, v in att["culprit_counts"].items()}) if att["attributed"] else pd.Series()
+                        for k, v in att["largest_excess_counts"].items()}) if att["attributed"] else pd.Series()
     st.bar_chart(shares, y_label="share of late orders")
-    st.caption("Benchmark (median hours): " + ", ".join(
-        f"{k.replace('_', ' ')} {v:.0f}" for k, v in bench.items()))
+    st.caption("Each late order is counted under the stage that exceeds its benchmark the most. "
+               "This is a heuristic attribution, not proof of cause. Benchmark (median hours): "
+               + ", ".join(f"{k.replace('_', ' ')} {v:.0f}" for k, v in bench.items()))
 
     st.subheader("Warehouses, slowest first")
     table = pd.DataFrame(get_stage_table(store, region, min_n))
@@ -205,8 +207,7 @@ def value_page(store: OrderStore) -> None:
     st.dataframe(df, hide_index=True)
     for key, t in result["tests"].items():
         st.write(f"**{key.replace('_', ' ')}**: Kruskal-Wallis H = {t['H']:.0f}, p = {t['p']:.1e}, "
-                 f"effect size ε² = {t['epsilon_squared']:.3f} "
-                 f"(order value explains about {t['epsilon_squared']:.1%} of the variation).")
+                 f"rank-based effect size ε² = {t['epsilon_squared']:.3f} (small).")
 
 
 # ---- layout ---------------------------------------------------------------------------

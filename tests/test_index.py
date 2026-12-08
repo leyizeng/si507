@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from jdfx.index import OrderStore, TimeIndex, linear_range
-from jdfx.loader import DATA_DIR, ORDER_FILE, load_orders, parse_time
+from jdfx.loader import load_orders, parse_time
 from jdfx.models import Order, OrderLine, Package
 from jdfx.stats import summarize
 
@@ -226,8 +226,7 @@ def test_parse_time_accepts_both_source_formats():
 
 # ---- real data (skipped if not downloaded) -----------------------------------
 
-@pytest.mark.skipif(not (DATA_DIR / ORDER_FILE).exists(), reason="run get_data.py first")
-def test_real_data_loads_every_order_and_keeps_price_invariant():
+def test_real_data_loads_every_order_and_keeps_price_invariant(real_data):
     orders = load_orders()
     assert len(orders) == 486_928  # distinct order_IDs in JD_order_data.csv
     assert all(line.price_is_consistent() for o in orders for line in o.lines)

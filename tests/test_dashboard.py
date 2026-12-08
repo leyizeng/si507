@@ -78,4 +78,4 @@ def test_headline_numbers_are_consistent():
     orders = [order(f"l{i}", d, 40) for i in range(3)] + [order(f"k{i}", d, 5) for i in range(7)]
     h = headline(OrderStore(orders))
     assert h["judged"] == 10 and h["overdue"] == 3 and h["overdue_rate"] == 0.3
-    assert abs(sum(h["culprit_share"].values()) - 1) < 1e-9
+    assert abs(sum(h["largest_excess_share"].values()) - 1) < 1e-9

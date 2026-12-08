@@ -4,6 +4,9 @@ Statistical choices (see SPEC.md):
     - Delivery times are heavily right-skewed, so warehouses are compared on
       percentiles (P50 = typical order, P90 = the slow tail), not means.
     - The benchmark for each stage is the network-wide P50 over all orders.
+    - Overdue attribution is a heuristic: it names the stage with the largest
+      excess duration in each late order, which is a diagnostic signal, not a
+      proven cause (see attribute_overdue).
     - Every warehouse is ranked; those with fewer than ``min_n`` orders are
       flagged ``low_sample`` and left out of statistical comparisons.
     - Differences between groups are tested with Kruskal-Wallis (no normality
@@ -104,12 +107,17 @@ def warehouse_stage_table(orders: Iterable[Order], min_n: int = DEFAULT_MIN_N,
 
 
 def attribute_overdue(orders: Iterable[Order]) -> dict:
-    """Which stage made each overdue order late?
+    """Which stage shows the largest excess duration among late orders?
 
     For each overdue order with measurable stages, the excess of a stage is its
     hours minus the network P50 of that stage; the stage with the largest
-    excess is that order's culprit. Returns the culprit counts per stage and
-    the number of orders attributed. The counts sum to ``attributed``.
+    excess is counted for that order. Returns the counts per stage and the
+    number of orders counted; the counts sum to ``attributed``.
+
+    This is a heuristic attribution, not a causal one: a warehouse stage 10 h
+    above normal does not prove the order would have been on time had the
+    warehouse been normal, because the promise, the distance and the other
+    stages also decide whether the deadline is met.
     """
     orders = list(orders)
     bench = network_stage_p50(orders)
@@ -120,9 +128,9 @@ def attribute_overdue(orders: Iterable[Order]) -> dict:
         h = o.stage_hours()
         if h is None:
             continue
-        culprit = max(STAGES, key=lambda s: h[s] - bench[s])
-        counts[culprit] += 1
-    return {"culprit_counts": counts, "attributed": sum(counts.values())}
+        largest = max(STAGES, key=lambda s: h[s] - bench[s])
+        counts[largest] += 1
+    return {"largest_excess_counts": counts, "attributed": sum(counts.values())}
 
 
 # ---- order value vs. delivery time ------------------------------------------
@@ -142,7 +150,12 @@ def value_bins(orders: Iterable[Order], k: int = 5) -> List[List[Order]]:
 
 
 def epsilon_squared(h: float, n: int) -> Optional[float]:
-    """Effect size for Kruskal-Wallis H: share of rank variance between groups."""
+    """Effect size for Kruskal-Wallis H (epsilon squared).
+
+    It measures how much of the variation in the RANKS of delivery times lies
+    between the groups. It is not the share of variance in delivery hours
+    explained by order value, and it says nothing about cause.
+    """
     return h / (n - 1) if n > 1 else None
 
 

@@ -84,7 +84,7 @@ def test_attribution_blames_the_stage_with_the_largest_excess():
     late_wh = [staged_order(f"w{i}", 1, 60, 16, 4, promise=1) for i in range(7)]
     late_lm = [staged_order(f"l{i}", 1, 2, 16, 50, promise=1) for i in range(3)]
     result = attribute_overdue(normal + late_wh + late_lm)
-    assert result["culprit_counts"] == {"warehouse": 7, "linehaul": 0, "last_mile": 3}
+    assert result["largest_excess_counts"] == {"warehouse": 7, "linehaul": 0, "last_mile": 3}
     assert result["attributed"] == 10
 
 
@@ -94,7 +94,7 @@ def test_attribution_counts_add_up_and_ignore_on_time_orders():
                            rng.randint(0, 30), promise=rng.choice([1, 2, 3])) for i in range(500)]
     result = attribute_overdue(orders)
     overdue_with_stages = sum(1 for o in orders if o.is_overdue and o.stage_hours())
-    assert sum(result["culprit_counts"].values()) == result["attributed"] == overdue_with_stages
+    assert sum(result["largest_excess_counts"].values()) == result["attributed"] == overdue_with_stages
 
 
 # ---- value bins --------------------------------------------------------------

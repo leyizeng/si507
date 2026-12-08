@@ -73,9 +73,10 @@ def cmd_stages(store: OrderStore, args) -> None:
               f"{'':>14}{r['warehouse_vs_network']:>9.2f} {r['linehaul_vs_network']:>8.2f} "
               f"{r['last_mile_vs_network']:>9.2f}{flag}")
     att = analysis.attribute_overdue(orders)
-    print(f"\noverdue orders attributed: {att['attributed']:,}")
-    for s, n in att["culprit_counts"].items():
-        print(f"  mainly late in {s:<10} {n:>7,}  ({n / att['attributed']:.1%})")
+    print(f"\nlate orders by stage with the largest excess over benchmark "
+          f"(heuristic, not proof of cause): {att['attributed']:,}")
+    for s, n in att["largest_excess_counts"].items():
+        print(f"  largest excess in {s:<10} {n:>7,}  ({n / att['attributed']:.1%})")
 
 
 def cmd_value(store: OrderStore, args) -> None:
@@ -91,7 +92,7 @@ def cmd_value(store: OrderStore, args) -> None:
               f"{cells[0]:>32}   {cells[1]:>33}")
     print("\nKruskal-Wallis on delivery hours across bins:")
     for key, t in result["tests"].items():
-        print(f"  {key:<13} H={t['H']:.0f}  p={t['p']:.1e}  effect size eps^2={t['epsilon_squared']:.3f}")
+        print(f"  {key:<13} H={t['H']:.0f}  p={t['p']:.1e}  rank effect size eps^2={t['epsilon_squared']:.3f}")
 
 
 def main() -> None:

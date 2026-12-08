@@ -60,7 +60,7 @@ def headline(store: OrderStore) -> dict:
         "judged": s["judged"],
         "peak_days": sorted(peaks),
         "peak_overdue_rate": rate(sum(o.is_overdue for o in peak_judged), len(peak_judged)),
-        "culprit_share": {k: rate(v, att["attributed"]) for k, v in att["culprit_counts"].items()},
+        "largest_excess_share": {k: rate(v, att["attributed"]) for k, v in att["largest_excess_counts"].items()},
         "stage_p50": bench,
         "value_effect_max": max(eps) if eps else None,
     }

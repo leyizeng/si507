@@ -152,15 +152,20 @@ that consecutive daily windows cover every order exactly once.
 - **Small warehouses.** All 56 warehouses are ranked; the 3 with fewer than 200
   orders with measurable stages are flagged `low_sample` and should not be used
   for statistical comparison.
-- **Overdue attribution.** For each overdue order, the stage with the largest
-  excess over its network P50 is that order's culprit.
+- **Overdue attribution (heuristic).** For each overdue order, the stage with
+  the largest excess over its network P50 is counted. This is a diagnostic
+  signal, not a proven cause: a warehouse stage 10 h above normal does not show
+  that the order would have been on time with a normal warehouse, because the
+  promise, the distance and the other stages also matter.
 - **Order value.** Judged orders are cut into 5 equal-count bins by amount
   (bins fixed before looking at delivery times), then split into same-region
   and cross-region shipping, because distance could confound any value effect.
   Bins are compared with Kruskal-Wallis and reported with effect size ε².
   With ~290k orders every difference is "significant" (p < 1e-270), so the
-  effect size decides: ε² is 0.008 (same region) and 0.011 (cross region),
-  meaning order value explains about 1% of the variation in delivery time.
+  effect size decides: ε² is 0.008 (same region) and 0.011 (cross region), a
+  small rank-based effect. ε² describes how far the delivery-time ranks differ
+  between value groups; it is not the share of variance in hours explained by
+  order value, and it does not show that order value affects delivery.
 
 ## 4. Falsification line
 
