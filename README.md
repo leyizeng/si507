@@ -27,10 +27,10 @@ Add `--clicks` to also download the 920 MB click table.
 pytest --require-data -rs
 ```
 
-Expected: `44 passed`. One test checks the real data (all 486,928 orders load,
+Expected: `45 passed`. One test checks the real data (all 486,928 orders load,
 the price invariant holds on every line, and a real day's query matches a full
 scan). `--require-data` makes that test fail if `data/` is missing; plain
-`pytest` would skip it instead (`43 passed, 1 skipped`), so check that nothing
+`pytest` would skip it instead (`44 passed, 1 skipped`), so check that nothing
 was skipped.
 
 ## Reproduce the timing evidence

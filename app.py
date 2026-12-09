@@ -197,6 +197,18 @@ def value_page(store: OrderStore) -> None:
                "rank-based effect size below is small.")
     bins = st.slider("Number of equal-size value bins", 3, 10, 5)
     result = get_value(store, bins)
+
+    st.subheader("Late rate by order value")
+    # zero-padded group number first, so the text labels sort in value order
+    overall = pd.DataFrame([{"value group": f"{e['bin']:02d}: ¥{e['amount_min']:.0f}–{e['amount_max']:.0f}",
+                             "late rate": e["overdue_rate"]} for e in result["bins"]])
+    st.bar_chart(overall, x="value group", y="late rate")
+    cheap, rest = result["bins"][0], result["bins"][1:]
+    st.write(f"Cheapest group (¥{cheap['amount_min']:.0f}–{cheap['amount_max']:.0f}): "
+             f"**{pct(cheap['overdue_rate'])}** late; the other groups: "
+             + ", ".join(pct(e["overdue_rate"]) for e in rest) + ".")
+
+    st.subheader("Split by same-region and cross-region shipping")
     rows = []
     for e in result["bins"]:
         for key, label in (("same_region", "same region"), ("cross_region", "cross region")):

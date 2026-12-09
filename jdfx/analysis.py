@@ -173,7 +173,8 @@ def value_vs_delivery(orders: Iterable[Order], k: int = 5) -> dict:
         amounts = [o.amount for o in group]
         entry = {"bin": i + 1, "n": len(group),
                  "amount_min": min(amounts) if amounts else None,
-                 "amount_max": max(amounts) if amounts else None}
+                 "amount_max": max(amounts) if amounts else None,
+                 "overdue_rate": (sum(o.is_overdue for o in group) / len(group)) if group else None}
         for label, same in (("same_region", True), ("cross_region", False)):
             sub = [o for o in group if is_cross_region(o) != same]
             hours = [o.total_hours for o in sub]

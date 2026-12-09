@@ -146,3 +146,13 @@ def test_cross_region_warehouse_is_judged_against_cross_region_peers():
     assert {r["dc"] for r in cross_rows} == {2, 3}
     assert all(r["linehaul_vs_network"] == 1.0 for r in cross_rows)
     assert [r["dc"] for r in warehouse_stage_table(everything, region="same")] == [1]
+
+
+def test_value_bin_overall_rate_combines_both_regions():
+    same = [staged_order(f"s{i}", 1, 2, 10, 4, price=10.0 + i, promise=2) for i in range(50)]
+    cross_late = [staged_order(f"c{i}", 1, 2, 200, 4, price=10.0 + i, promise=2, dest=9)
+                  for i in range(50)]
+    for e in value_vs_delivery(same + cross_late, k=5)["bins"]:
+        weighted = (e["same_region"]["overdue_rate"] * e["same_region"]["n"]
+                    + e["cross_region"]["overdue_rate"] * e["cross_region"]["n"]) / e["n"]
+        assert e["overdue_rate"] == pytest.approx(weighted)
