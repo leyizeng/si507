@@ -68,35 +68,33 @@ REGION_LABELS = {"All shipping": None, "Same region": "same", "Cross region": "c
 
 def home(store: OrderStore) -> None:
     st.title("JD Fulfillment Explorer")
-    st.caption("JD.com self-operated orders, March 2018 · overdue = arrived after JD's own "
-               "promise deadline")
+    st.caption("JD.com orders delivered by JD Logistics, March 2018 · late = arrived after "
+               "JD's own promise deadline")
 
     query = st.text_input("🔍 Look up an order by ID", placeholder="e.g. fea09b4ee6")
     if query:
         show_order(store, query.strip())
 
+    # Home shows one number per mode in plain words; method notes live on the detail pages.
     h = get_headline(store)
     top_stage = max(h["largest_excess_share"], key=h["largest_excess_share"].get)
     cols = st.columns(3)
     with cols[0]:
-        st.metric("Orders delivered late", pct(h["overdue_rate"]))
-        st.caption(f"{h['overdue']:,} of {h['judged']:,} orders with a promise. "
-                   f"On the {len(h['peak_days'])} peak days it rises to "
-                   f"{pct(h['peak_overdue_rate'])}.")
+        st.metric("Late deliveries", pct(h["overdue_rate"]))
+        st.caption(f"{pct(h['peak_overdue_rate'])} on peak days")
         st.button("🔍 Explore overdue orders", on_click=go, args=("Overdue orders",))
     with cols[1]:
-        st.metric(f"Late orders with the largest excess time in the {top_stage.replace('_', ' ')}",
-                  pct(h["largest_excess_share"][top_stage]))
-        st.caption(f"Linehaul is the longest stage ({h['stage_p50']['linehaul']:.0f} h median) "
-                   f"but shows the largest excess in only {pct(h['largest_excess_share']['linehaul'])} "
-                   "of late orders. A diagnostic signal, not a proven cause.")
+        st.metric("Biggest delay stage", top_stage.replace("_", " ").capitalize())
+        st.caption(f"in {pct(h['largest_excess_share'][top_stage])} of late orders")
         st.button("🔍 Explore stage bottlenecks", on_click=go, args=("Stage bottlenecks",))
     with cols[2]:
-        effect = h["value_effect_max"]
-        st.metric("Effect size of delivery-time differences across order-value groups",
-                  "n/a" if effect is None else f"ε² = {effect:.3f}")
-        st.caption("A small rank-based effect: delivery times differ very little between cheap "
-                   "and expensive orders. Statistically significant, practically small.")
+        bins = h["value_bins"]
+        if bins:
+            cheapest, others = bins[0], bins[1:]
+            other_rate = sum(b["late_rate"] for b in others) / len(others) if others else None
+            st.metric(f"Late rate, orders under ¥{cheapest['amount_max']:.0f}",
+                      pct(cheapest["late_rate"]))
+            st.caption(f"vs. about {pct(other_rate)} for pricier orders")
         st.button("🔍 Explore order value", on_click=go, args=("Order value",))
 
 
@@ -193,6 +191,10 @@ def stage_page(store: OrderStore) -> None:
 
 def value_page(store: OrderStore) -> None:
     st.header("Order value vs. delivery time")
+    st.caption("Low-value orders are late more often. A larger share of them are third-party "
+               "orders shipped by JD Logistics, which are late more often too; this is an "
+               "association, not a proven cause. Delivery hours barely differ by value: the "
+               "rank-based effect size below is small.")
     bins = st.slider("Number of equal-size value bins", 3, 10, 5)
     result = get_value(store, bins)
     rows = []

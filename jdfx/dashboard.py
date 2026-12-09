@@ -54,6 +54,11 @@ def headline(store: OrderStore) -> dict:
     bench = analysis.network_stage_p50(orders)
     value = analysis.value_vs_delivery(orders)
     eps = [t["epsilon_squared"] for t in value["tests"].values()]
+    judged = [o for o in orders if o.is_overdue is not None]
+    value_bins = [{
+        "amount_min": min(o.amount for o in b), "amount_max": max(o.amount for o in b),
+        "late_rate": rate(sum(o.is_overdue for o in b), len(b)),
+    } for b in analysis.value_bins(judged, 5) if b]
     return {
         "overdue_rate": s["overdue_rate"],
         "overdue": s["overdue"],
@@ -63,6 +68,7 @@ def headline(store: OrderStore) -> dict:
         "largest_excess_share": {k: rate(v, att["attributed"]) for k, v in att["largest_excess_counts"].items()},
         "stage_p50": bench,
         "value_effect_max": max(eps) if eps else None,
+        "value_bins": value_bins,  # 5 equal-size bins by amount, cheapest first
     }
 
 
